@@ -40,6 +40,8 @@ export default function CourseList() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {cursos.map((curso) => {
           const info = vagasAoVivo?.[curso.slug]
+          // só exibe o card se houver turma futura cadastrada
+          if (!info) return null
           const turmas = info?.turmas?.length
             ? [...info.turmas]
             : info

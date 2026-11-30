@@ -42,27 +42,29 @@ export async function GET() {
     horario_termino: string | null
     vagas_totais: number
     vagas_preenchidas: number
+    valor: number
   }
 
-  const agrupado: Record<string, { valor: number; turmas: Turma[] }> = {}
+  const hoje = new Date().toISOString().slice(0, 10)
+  const agrupado: Record<string, Turma[]> = {}
 
   for (const curso of cursos || []) {
     const nomeNormalizado = normalizar(curso.nome)
     const entrada = cursosDoBlog.find((c) =>
       c.nomes.some((nome) => normalizar(nome) === nomeNormalizado)
     )
-    if (entrada) {
-      if (!agrupado[entrada.slug]) {
-        agrupado[entrada.slug] = { valor: curso.valor ?? 0, turmas: [] }
-      }
-      agrupado[entrada.slug].turmas.push({
-        data: curso.data ?? null,
-        horario_inicio: curso.horario_inicio ?? null,
-        horario_termino: curso.horario_termino ?? null,
-        vagas_totais: curso.vagas ?? 20,
-        vagas_preenchidas: curso.alunos?.filter((a) => a.status_pagamento === "Pago").length ?? 0,
-      })
-    }
+    if (!entrada) continue
+    // descarta turmas que já aconteceram; mantém datas nulas (a definir)
+    if (curso.data && curso.data < hoje) continue
+    if (!agrupado[entrada.slug]) agrupado[entrada.slug] = []
+    agrupado[entrada.slug].push({
+      data: curso.data ?? null,
+      horario_inicio: curso.horario_inicio ?? null,
+      horario_termino: curso.horario_termino ?? null,
+      vagas_totais: curso.vagas ?? 20,
+      vagas_preenchidas: curso.alunos?.filter((a) => a.status_pagamento === "Pago").length ?? 0,
+      valor: curso.valor ?? 0,
+    })
   }
 
   const ordenarPorData = (turmas: Turma[]) =>
@@ -73,17 +75,18 @@ export async function GET() {
     })
 
   const vagas: Record<string, unknown> = {}
-  for (const [slug, grupo] of Object.entries(agrupado)) {
-    const turmas = ordenarPorData(grupo.turmas)
+  for (const [slug, turmasRaw] of Object.entries(agrupado)) {
+    const turmas = ordenarPorData(turmasRaw)
     const proxima = turmas[0]
+    if (!proxima) continue
     vagas[slug] = {
-      valor: grupo.valor,
+      valor: proxima.valor,
       turmas,
-      data: proxima?.data ?? null,
-      horario_inicio: proxima?.horario_inicio ?? null,
-      horario_termino: proxima?.horario_termino ?? null,
-      vagas_totais: proxima?.vagas_totais ?? 20,
-      vagas_preenchidas: proxima?.vagas_preenchidas ?? 0,
+      data: proxima.data,
+      horario_inicio: proxima.horario_inicio,
+      horario_termino: proxima.horario_termino,
+      vagas_totais: proxima.vagas_totais,
+      vagas_preenchidas: proxima.vagas_preenchidas,
     }
   }
 
